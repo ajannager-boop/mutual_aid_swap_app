@@ -509,7 +509,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           initialValue: _sort,
           onSelected: (v) => setState(() => _sort = v),
-          itemBuilder: (_) => const [
+          itemBuilder: (_) => [
             PopupMenuItem(value: 'new', child: Text(L10n.t('sort_new'))),
             PopupMenuItem(value: 'soon', child: Text(L10n.t('sort_soon'))),
           ],
