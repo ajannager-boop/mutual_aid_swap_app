@@ -108,6 +108,25 @@ Koleksiyonlar: `users`, `requests`, `requests/{id}/messages`, `applications`.
 | `AutoImprove.ps1` | clean + pub get + analyze + test + build döngüsü |
 | `tool/gen_icons.ps1` | Web ikonlarını (192/512/maskable/favicon) üretir |
 
+## 📤 GitHub'a Yayınlama
+
+Yerel git deposu hazırdır (`main` dalı, ilk commit atılmış). GitHub'a göndermek için:
+
+```powershell
+# 1) (Bir kez) Taşınabilir Git yoksa indir:
+powershell -ExecutionPolicy Bypass -File .\tool\setup_git.ps1
+
+# 2) Yeni repoyu oluşturup push et (token gizli sorulur):
+powershell -ExecutionPolicy Bypass -File .\PublishToGitHub.ps1 `
+    -Username <github-kullanici-adiniz> `
+    -RepoName paylas-yardimlasma-app `
+    -Visibility private
+```
+
+- **Token:** GitHub → Settings → Developer settings → Personal access tokens → `repo` yetkili token.
+- Script `https://api.github.com/user/repos` ile repoyu oluşturur (zaten varsa mevcut repoya push eder),
+  `main` dalını gönderir ve `origin` adresini temiz URL olarak bırakır (token `.git/config`'e yazılmaz).
+
 ## 🗺 Yol Haritası (sonraki sürümler)
 
 - Gerçek GPS + harita döşemeleri (`geolocator` + `flutter_map`)
