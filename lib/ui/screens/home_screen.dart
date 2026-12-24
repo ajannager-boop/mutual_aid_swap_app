@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/demo/demo_store.dart';
+import '../../core/l10n/l10n.dart';
 import '../../core/models/application_model.dart';
 import '../../core/models/request_model.dart';
 import '../../core/models/user_model.dart';
@@ -330,7 +331,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Merhaba 👋', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                            Text(L10n.t('home_hello'), style: TextStyle(color: Colors.white70, fontSize: 14)),
                             SizedBox(height: 4),
                             Text(
                               'Bugün kime yardım ediyoruz?',

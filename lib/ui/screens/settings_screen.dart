@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/demo/demo_store.dart';
+import '../../core/l10n/l10n.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
@@ -102,13 +103,18 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 10),
-          _tile(context, Icons.language_rounded, 'Dil', 'Türkçe (yakında EN)', () {
-            _showInfo(
-              context,
-              'Dil',
-              'Uygulama şu anda yalnızca Türkçe destekliyor. Çoklu dil desteği yakında eklenecek.',
-            );
-          }),
+          _tile(
+            context,
+            Icons.language_rounded,
+            L10n.t('lang'),
+            '${L10n.currentLocaleName} · ${L10n.t('lang_options')}',
+            () {
+              final newLocale = L10n.currentLocale == 'tr' ? 'en' : 'tr';
+              L10n.setLocale(newLocale);
+              DemoStore.instance.setLocale(newLocale);
+              ref.read(localeProvider.notifier).state = newLocale;
+            },
+          ),
           _tile(context, Icons.privacy_tip_rounded, 'Gizlilik Politikası',
               'Verileriniz nasıl kullanılıyor?', () {
             _showInfo(

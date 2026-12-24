@@ -17,6 +17,10 @@ import 'repositories/user_repository_impl.dart';
 final demoModeProvider =
     StateProvider<bool>((ref) => DemoStore.instance.demoMode);
 
+/// Aktif dil (tr/en)
+final localeProvider =
+    StateProvider<String>((ref) => DemoStore.instance.locale);
+
 final authRepositoryProvider =
     Provider<AuthRepository>((ref) => AuthRepositoryImpl());
 

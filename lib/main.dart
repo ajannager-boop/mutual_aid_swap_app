@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mutual_aid_swap_app/core/demo/demo_store.dart';
 import 'package:mutual_aid_swap_app/core/firebase_options.dart';
+import 'package:mutual_aid_swap_app/core/l10n/l10n.dart';
 import 'package:mutual_aid_swap_app/core/providers.dart';
 import 'package:mutual_aid_swap_app/core/theme/app_theme.dart';
 import 'package:mutual_aid_swap_app/core/theme/theme_provider.dart';
@@ -41,12 +42,15 @@ class _MyAppState extends ConsumerState<MyApp> {
   @override
   Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
+    final locale = ref.watch(localeProvider);
+    L10n.setLocale(locale);
     return MaterialApp(
       title: 'Paylaş — Yardımlaşma Ağı',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: mode,
+      locale: Locale(locale),
       home: const SplashScreen(),
     );
   }

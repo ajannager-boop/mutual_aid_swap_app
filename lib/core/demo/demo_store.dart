@@ -25,6 +25,7 @@ class DemoStore {
   bool onboardingSeen = false;
   bool demoMode = false;
   String themeMode = 'light';
+  String locale = 'tr';
 
   String profileName = 'Demo Kullanıcı';
   String profileEmail = 'demo@paylas.app';
@@ -49,6 +50,7 @@ class DemoStore {
     onboardingSeen = _prefs!.getBool('onboarding_seen') ?? false;
     demoMode = _prefs!.getBool('demo_mode') ?? false;
     themeMode = _prefs!.getString('theme_mode') ?? 'light';
+    locale = _prefs!.getString('locale') ?? 'tr';
 
     final profileRaw = _prefs!.getString('demo_profile');
     if (profileRaw != null) {
@@ -157,6 +159,11 @@ class DemoStore {
   void setThemeMode(String value) {
     themeMode = value;
     _prefs?.setString('theme_mode', value);
+  }
+
+  void setLocale(String value) {
+    locale = value;
+    _prefs?.setString('locale', value);
   }
 
   // ---- Profile ----
@@ -414,8 +421,12 @@ class DemoStore {
     profileSkills = [];
     onboardingSeen = false;
     demoMode = false;
+    final savedLocale = locale;
+    final savedTheme = themeMode;
     await _prefs?.clear();
     _prefs?.setInt('demo_schema', _schemaVersion);
+    _prefs?.setString('locale', savedLocale);
+    _prefs?.setString('theme_mode', savedTheme);
     _seed();
     _persistRequests();
     _persistProfile();
