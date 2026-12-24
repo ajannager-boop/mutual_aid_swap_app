@@ -1,0 +1,65 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/request_model.dart';
+import 'request_repository.dart';
+
+class RequestRepositoryImpl implements RequestRepository {
+  final _db = FirebaseFirestore.instance;
+
+  @override
+  Stream<List<RequestModel>> watchRequests() {
+    return _db
+        .collection('requests')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => RequestModel.fromJson(d.data(), id: d.id))
+            .toList());
+  }
+
+  @override
+  Future<RequestModel> createRequest({
+    required String ownerId,
+    required String ownerName,
+    required String title,
+    required String description,
+    required String offerCategory,
+    required int validDays,
+    String locationLabel = '',
+    String rewardNote = '',
+  }) async {
+    final doc = _db.collection('requests').doc();
+    final now = DateTime.now();
+    final request = RequestModel(
+      id: doc.id,
+      ownerId: ownerId,
+      ownerName: ownerName,
+      title: title,
+      description: description,
+      offerCategory: offerCategory,
+      locationLabel: locationLabel,
+      rewardNote: rewardNote,
+      createdAt: now,
+      expiresAt: now.add(Duration(days: validDays)),
+    );
+    await doc.set(request.toJson()..remove('id'));
+    return request;
+  }
+
+  @override
+  Future<void> updateRequest(RequestModel request) async {
+    await _db
+        .collection('requests')
+        .doc(request.id)
+        .set(request.toJson()..remove('id'), SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> deleteRequest(String id) async {
+    await _db.collection('requests').doc(id).delete();
+  }
+
+  @override
+  Future<void> setStatus(String id, String status) async {
+    await _db.collection('requests').doc(id).update({'status': status});
+  }
+}

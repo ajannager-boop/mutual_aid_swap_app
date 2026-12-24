@@ -1,0 +1,965 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/demo/demo_store.dart';
+import '../../core/models/application_model.dart';
+import '../../core/models/request_model.dart';
+import '../../core/models/user_model.dart';
+import '../../core/providers.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/theme_provider.dart';
+import '../widgets/category_style.dart';
+import '../widgets/decorative_pattern.dart';
+import '../widgets/map_view.dart';
+import '../widgets/request_card.dart';
+import '../widgets/shimmer_card.dart';
+import 'chat_screen.dart';
+import 'login_screen.dart';
+import 'my_requests_screen.dart';
+import 'notifications_screen.dart';
+import 'profile_edit_screen.dart';
+import 'request_detail_screen.dart';
+import 'request_form.dart';
+import 'settings_screen.dart';
+
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final List<RequestModel> _allRequests = [];
+  final List<ApplicationModel> _applications = [];
+  late final StreamSubscription<List<RequestModel>> _reqSub;
+  late final StreamSubscription<List<ApplicationModel>> _appSub;
+  late final StreamSubscription<void> _storeSub;
+  final _searchController = TextEditingController();
+  bool _loading = true;
+  int _tab = 0;
+  String _category = 'Tümü';
+  String _query = '';
+  String _sort = 'new';
+  Timer? _debounce;
+  bool _nearby = false;
+  UserModel _profile = UserModel(uid: '', name: 'Kullanıcı');
+  int _unread = 0;
+
+  String get _uid {
+    if (DemoStore.instance.demoMode) return DemoStore.demoUid;
+    try {
+      return FirebaseAuth.instance.currentUser?.uid ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _reqSub = ref.read(requestRepositoryProvider).watchRequests().listen((list) {
+      if (!mounted) return;
+      setState(() {
+        _allRequests
+          ..clear()
+          ..addAll(list);
+        _loading = false;
+      });
+    }, onError: (_) {
+      if (mounted) setState(() => _loading = false);
+    });
+    _appSub =
+        ref.read(applicationRepositoryProvider).watchApplications().listen((list) {
+      if (!mounted) return;
+      setState(() {
+        _applications
+          ..clear()
+          ..addAll(list);
+      });
+    });
+    _unread = DemoStore.instance.unreadNotifications;
+    if (DemoStore.instance.demoMode) {
+      _profile = DemoStore.instance.demoUser();
+    }
+    _storeSub = DemoStore.instance.changes.listen((_) {
+      if (!mounted) return;
+      setState(() {
+        _unread = DemoStore.instance.unreadNotifications;
+        if (DemoStore.instance.demoMode) {
+          _profile = DemoStore.instance.demoUser();
+        }
+      });
+    });
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final user = await ref.read(userRepositoryProvider).getUser(_uid);
+      if (user != null && mounted) setState(() => _profile = user);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _reqSub.cancel();
+    _appSub.cancel();
+    _storeSub.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<RequestModel> get _openRequests =>
+      _allRequests.where((r) => r.isOpen && !r.isExpired).toList();
+
+  List<ApplicationModel> get _myApplications =>
+      _applications.where((a) => a.applicantId == _uid).toList();
+
+  RequestModel? _requestById(String id) {
+    for (final r in _allRequests) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  List<RequestModel> _filteredRequests() {
+    final list = _openRequests.where((r) {
+      final matchesCategory =
+          _category == 'Tümü' || r.offerCategory == _category;
+      final matchesQuery = _query.isEmpty ||
+          r.title.toLowerCase().contains(_query) ||
+          r.description.toLowerCase().contains(_query);
+      final matchesNearby = !_nearby ||
+          r.locationLabel.isEmpty ||
+          r.locationLabel == _profile.locationLabel;
+      return matchesCategory && matchesQuery && matchesNearby;
+    }).toList();
+    list.sort((a, b) => _sort == 'soon'
+        ? a.expiresAt.compareTo(b.expiresAt)
+        : b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  Future<void> _interest(RequestModel request) async {
+    try {
+      await ref.read(applicationRepositoryProvider).apply(
+            requestId: request.id,
+            ownerId: request.ownerId,
+            applicantId: _uid,
+          );
+      DemoStore.instance.addNotification(
+        'İlgi gönderildi',
+        '"${request.title}" için ilgi kaydedildi. Bağlantılar sekmesinden sohbete başlayabilirsin.',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('İlgi kaydedildi — Bağlantılar sekmesine eklendi.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('İlgi kaydedilemedi, tekrar deneyin.')),
+      );
+    }
+  }
+
+  Future<void> _showAddDialog() async {
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => const RequestFormDialog(),
+    );
+  }
+
+  Future<void> _openDetail(RequestModel r) async {
+    final interested = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RequestDetailScreen(request: r)),
+    );
+    if (interested == true && mounted) _interest(r);
+  }
+
+  void _openChat(ApplicationModel app) {
+    final req = _requestById(app.requestId);
+    if (req == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('İstek artık mevcut değil.')),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ChatScreen(request: req, application: app),
+      ),
+    );
+  }
+
+  Future<void> _logout() async {
+    final store = DemoStore.instance;
+    if (store.demoMode) {
+      store.setDemoMode(false);
+      ref.read(demoModeProvider.notifier).state = false;
+    } else {
+      try {
+        await ref.read(authRepositoryProvider).logout();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: _tab == 0
+            ? _buildHome()
+            : _tab == 1
+                ? _buildMap()
+                : _tab == 2
+                    ? _buildConnections()
+                    : _buildProfile(),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        backgroundColor: AppColors.surfaceOf(context),
+        indicatorColor: AppColors.primary.withOpacity(0.16),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
+            label: 'Ana Sayfa',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map_rounded, color: AppColors.primary),
+            label: 'Harita',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.handshake_outlined),
+            selectedIcon: Icon(Icons.handshake_rounded, color: AppColors.primary),
+            label: 'Bağlantılar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded, color: AppColors.primary),
+            label: 'Profil',
+          ),
+        ],
+      ),
+      floatingActionButton: _tab == 0
+          ? FloatingActionButton.extended(
+              onPressed: _showAddDialog,
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('İstek Ekle'),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildHome() {
+    final filtered = _filteredRequests();
+    return Column(
+      children: [
+        _buildHeader(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              if (DemoStore.instance.demoMode) {
+                setState(() => _profile = DemoStore.instance.demoUser());
+              } else {
+                await _loadProfile();
+              }
+            },
+            color: AppColors.primary,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
+              children: [
+                _buildSearchField(),
+                const SizedBox(height: 14),
+                _buildCategoryChips(),
+                const SizedBox(height: 10),
+                _buildNearbyToggle(),
+                const SizedBox(height: 14),
+                _buildSectionTitle(filtered.length),
+                const SizedBox(height: 6),
+                if (_loading)
+                  ...List.generate(3, (_) => const ShimmerCard())
+                else if (filtered.isEmpty)
+                  _buildEmptyState()
+                else
+                  ...List.generate(
+                    filtered.length,
+                    (i) => _animatedCard(i, filtered[i]),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+        child: Stack(
+          children: [
+            const Positioned.fill(child: DecorativePattern(opacity: 0.10)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Merhaba 👋', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                            SizedBox(height: 4),
+                            Text(
+                              'Bugün kime yardım ediyoruz?',
+                              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                        ),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: Colors.white.withOpacity(0.3)),
+                              ),
+                              child: const Icon(Icons.notifications_rounded, color: Colors.white),
+                            ),
+                            if (_unread > 0)
+                              Positioned(
+                                right: -4,
+                                top: -4,
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFF5252),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    '$_unread',
+                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 46,
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          _profile.name.isNotEmpty ? _profile.name.substring(0, 1) : 'P',
+                          style: const TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      _statPill(Icons.volunteer_activism_rounded, '${_openRequests.length} açık istek'),
+                      const SizedBox(width: 10),
+                      _statPill(Icons.favorite_rounded, '${_myApplications.length} ilgi'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _plainHeader(String title, String subtitle) {
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+        child: Stack(
+          children: [
+            const Positioned.fill(child: DecorativePattern(opacity: 0.10)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statPill(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.16),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 16),
+          const SizedBox(width: 6),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(int count) {
+    final text = AppColors.textOf(context);
+    return Row(
+      children: [
+        Text(
+          'Aktif İstekler',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: text),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.14),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '$count',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+          ),
+        ),
+        const Spacer(),
+        PopupMenuButton<String>(
+          tooltip: 'Sırala',
+          icon: Icon(
+            Icons.sort_rounded,
+            color: AppColors.mutedOf(context),
+            size: 20,
+          ),
+          initialValue: _sort,
+          onSelected: (v) => setState(() => _sort = v),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'new', child: Text('En yeni')),
+            PopupMenuItem(value: 'soon', child: Text('Süresi yakın')),
+          ],
+        ),
+        if (DemoStore.instance.demoMode)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF3E0),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'Demo Modu',
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFF57C00)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField() {
+    final muted = AppColors.mutedOf(context);
+    return TextField(
+      controller: _searchController,
+      onChanged: (v) {
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 250), () {
+          if (!mounted) return;
+          setState(() => _query = v.trim().toLowerCase());
+        });
+      },
+      decoration: InputDecoration(
+        hintText: 'İstek ara...',
+        hintStyle: TextStyle(color: muted),
+        prefixIcon: Icon(Icons.search_rounded, color: muted),
+        suffixIcon: _query.isNotEmpty
+            ? IconButton(
+                icon: Icon(Icons.close_rounded, color: muted),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+              )
+            : null,
+      ),
+    );
+  }
+
+  Widget _buildCategoryChips() {
+    final cats = ['Tümü', ...kCategories];
+    final surface = AppColors.surfaceOf(context);
+    final text = AppColors.textOf(context);
+    final border = AppColors.borderOf(context);
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: cats.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final c = cats[i];
+          final selected = _category == c;
+          return GestureDetector(
+            onTap: () => setState(() => _category = c),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.primary : surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: selected ? AppColors.primary : border),
+              ),
+              child: Row(
+                children: [
+                  if (c != 'Tümü') ...[
+                    Icon(categoryStyle(c).icon, size: 16, color: selected ? Colors.white : categoryStyle(c).color),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    c,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white : text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildNearbyToggle() {
+    final loc = _profile.locationLabel;
+    if (loc.isEmpty) return const SizedBox.shrink();
+    final muted = AppColors.mutedOf(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: FilterChip(
+        label: Text('Yakınımdakiler · $loc'),
+        selected: _nearby,
+        onSelected: (v) => setState(() => _nearby = v),
+        selectedColor: AppColors.primary.withOpacity(0.16),
+        checkmarkColor: AppColors.primary,
+        labelStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: _nearby ? AppColors.primary : muted,
+        ),
+        backgroundColor: AppColors.softOf(context),
+        side: BorderSide(color: AppColors.borderOf(context)),
+      ),
+    );
+  }
+
+  Widget _animatedCard(int index, RequestModel r) {
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('${r.id}-$index'),
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 320 + index * 70),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 24 * (1 - value)),
+            child: child,
+          ),
+        );
+      },
+      child: RequestCard(
+        request: r,
+        onInterest: () => _interest(r),
+        onTap: () => _openDetail(r),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    final text = AppColors.textOf(context);
+    final muted = AppColors.mutedOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 50),
+      child: Column(
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.14),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.volunteer_activism_rounded, size: 40, color: AppColors.primary),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Uygun istek bulunamadı',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: text),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Farklı bir kategori seçebilir veya yeni istek ekleyebilirsin.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMap() {
+    return Column(
+      children: [
+        _plainHeader(
+          'Yakındaki İstekler',
+          'Haritadan çevrendeki yardım isteklerini keşfet.',
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: MapPreview(
+              requests: _openRequests,
+              onTapRequest: _openDetail,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildConnections() {
+    final apps = _myApplications;
+    final text = AppColors.textOf(context);
+    final muted = AppColors.mutedOf(context);
+    return Column(
+      children: [
+        _plainHeader('Bağlantılar', 'İlgilendiğin istekler ve durumları'),
+        Expanded(
+          child: apps.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.handshake_outlined, size: 56, color: muted),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Henüz bağlantı yok',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: text),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Bir isteğe "İlgileniyorum" deyince burada görünür.',
+                        style: TextStyle(fontSize: 13, color: muted),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(20),
+                  itemCount: apps.length,
+                  itemBuilder: (ctx, i) => _connectionCard(apps[i]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _connectionCard(ApplicationModel app) {
+    final req = _requestById(app.requestId);
+    final style = categoryStyle(req?.offerCategory ?? 'Diğer');
+    final text = AppColors.textOf(context);
+    final muted = AppColors.mutedOf(context);
+    final surface = AppColors.surfaceOf(context);
+    late String statusLabel;
+    late Color statusColor;
+    switch (app.status) {
+      case 'pending':
+        statusLabel = 'Bekliyor';
+        statusColor = const Color(0xFFF57C00);
+        break;
+      case 'active':
+        statusLabel = 'Aktif';
+        statusColor = AppColors.primary;
+        break;
+      case 'completed':
+        statusLabel = 'Tamamlandı';
+        statusColor = const Color(0xFF2E7D32);
+        break;
+      case 'rejected':
+        statusLabel = 'Reddedildi';
+        statusColor = const Color(0xFFC62828);
+        break;
+      default:
+        statusLabel = app.status;
+        statusColor = muted;
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: style.gradient,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(style.icon, color: Colors.white, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  req?.title ?? 'İstek',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: text),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        req?.ownerName ?? '',
+                        style: TextStyle(fontSize: 12, color: muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonal(
+            onPressed: req == null ? null : () => _openChat(app),
+            child: const Text('Sohbet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfile() {
+    final text = AppColors.textOf(context);
+    final muted = AppColors.mutedOf(context);
+    final surface = AppColors.surfaceOf(context);
+    final isDark = AppColors.isDark(context);
+    final rating = _profile.rating;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+      child: Column(
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              gradient: AppColors.heroGradient,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              _profile.name.isNotEmpty ? _profile.name.substring(0, 1) : 'P',
+              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            _profile.name.isEmpty ? 'Kullanıcı' : _profile.name,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: text),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _profile.email.isEmpty ? 'demo@paylas.app' : _profile.email,
+            style: TextStyle(fontSize: 13, color: muted),
+          ),
+          if (_profile.locationLabel.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.location_on_outlined, size: 14, color: muted),
+                const SizedBox(width: 4),
+                Text(_profile.locationLabel, style: TextStyle(fontSize: 12, color: muted)),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const ProfileEditScreen()))
+                .then((_) => _loadProfile()),
+            icon: const Icon(Icons.edit_rounded, size: 18),
+            label: const Text('Profili Düzenle'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(child: _profileStat('${_myApplications.length}', 'İlgi')),
+              const SizedBox(width: 10),
+              Expanded(child: _profileStat('${_profile.helpGiven}', 'Yardım')),
+              const SizedBox(width: 10),
+              Expanded(child: _profileStat(rating > 0 ? rating.toStringAsFixed(1) : '—', 'Puan')),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _profileTile(Icons.list_alt_rounded, 'İsteklerim', () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MyRequestsScreen()),
+            );
+          }),
+          _profileTile(Icons.notifications_rounded, 'Bildirimler', () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+            );
+          }),
+          _profileTile(Icons.settings_rounded, 'Ayarlar', () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            );
+          }),
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(14)),
+            child: SwitchListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              secondary: const Icon(Icons.dark_mode_rounded, color: AppColors.primary),
+              title: Text(
+                'Koyu Tema',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text),
+              ),
+              value: isDark,
+              onChanged: (v) {
+                DemoStore.instance.setThemeMode(v ? 'dark' : 'light');
+                ref.read(themeModeProvider.notifier).state =
+                    v ? ThemeMode.dark : ThemeMode.light;
+              },
+            ),
+          ),
+          _profileTile(Icons.logout_rounded, 'Çıkış Yap', _logout),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileStat(String value, String label) {
+    final muted = AppColors.mutedOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary),
+          ),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(fontSize: 12, color: muted)),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileTile(IconData icon, String label, VoidCallback onTap) {
+    final text = AppColors.textOf(context);
+    final muted = AppColors.mutedOf(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: Icon(icon, color: AppColors.primary),
+        title: Text(
+          label,
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text),
+        ),
+        trailing: Icon(Icons.chevron_right_rounded, color: muted),
+        onTap: onTap,
+      ),
+    );
+  }
+}

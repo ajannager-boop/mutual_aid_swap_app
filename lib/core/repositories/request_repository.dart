@@ -1,0 +1,20 @@
+import '../models/request_model.dart';
+
+abstract class RequestRepository {
+  Stream<List<RequestModel>> watchRequests();
+
+  Future<RequestModel> createRequest({
+    required String ownerId,
+    required String ownerName,
+    required String title,
+    required String description,
+    required String offerCategory,
+    required int validDays,
+    String locationLabel = '',
+    String rewardNote = '',
+  });
+
+  Future<void> updateRequest(RequestModel request);
+  Future<void> deleteRequest(String id);
+  Future<void> setStatus(String id, String status);
+}

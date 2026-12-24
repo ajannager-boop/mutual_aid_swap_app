@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/constants.dart';
+import '../../core/demo/demo_store.dart';
+import '../../core/models/request_model.dart';
+import '../../core/providers.dart';
+import '../../core/theme/app_theme.dart';
+import '../widgets/category_style.dart';
+
+class RequestFormDialog extends ConsumerStatefulWidget {
+  final RequestModel? existing;
+  const RequestFormDialog({super.key, this.existing});
+  @override
+  ConsumerState<RequestFormDialog> createState() => _RequestFormDialogState();
+}
+
+class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
+  late final TextEditingController _title;
+  late final TextEditingController _desc;
+  late final TextEditingController _reward;
+  late String _category;
+  late String _location;
+  late int _validDays;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _title = TextEditingController(text: e?.title ?? '');
+    _desc = TextEditingController(text: e?.description ?? '');
+    _reward = TextEditingController(text: e?.rewardNote ?? '');
+    _category = e?.offerCategory ?? kCategories.first;
+    _location = (e != null && e.locationLabel.isNotEmpty)
+        ? e.locationLabel
+        : DemoStore.instance.profileLocation;
+    _validDays = 7;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _desc.dispose();
+    _reward.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_title.text.trim().isEmpty || _desc.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lütfen başlık ve açıklama girin')),
+      );
+      return;
+    }
+    setState(() => _busy = true);
+    final demo = ref.read(demoModeProvider);
+    final store = DemoStore.instance;
+    final fireUser = demo ? null : ref.read(currentUserProvider).valueOrNull;
+    final uid = demo ? DemoStore.demoUid : (fireUser?.uid ?? '');
+    final name = demo
+        ? store.profileName
+        : (fireUser?.displayName ?? 'Kullanıcı');
+    final repo = ref.read(requestRepositoryProvider);
+    try {
+      final existing = widget.existing;
+      if (existing != null) {
+        await repo.updateRequest(existing.copyWith(
+          title: _title.text.trim(),
+          description: _desc.text.trim(),
+          offerCategory: _category,
+          locationLabel: _location,
+          rewardNote: _reward.text.trim(),
+          expiresAt: DateTime.now().add(Duration(days: _validDays)),
+        ));
+        store.addNotification('İstek güncellendi', '"${_title.text.trim()}" güncellendi.');
+      } else {
+        await repo.createRequest(
+          ownerId: uid,
+          ownerName: name,
+          title: _title.text.trim(),
+          description: _desc.text.trim(),
+          offerCategory: _category,
+          validDays: _validDays,
+          locationLabel: _location,
+          rewardNote: _reward.text.trim(),
+        );
+        store.addNotification('İstek yayınlandı', '"${_title.text.trim()}" paylaşıldı.');
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Kayıt hatası: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEdit = widget.existing != null;
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2F1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      isEdit ? Icons.edit_rounded : Icons.add_rounded,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      isEdit ? 'İsteği Düzenle' : 'Yeni İstek Oluştur',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _title,
+                decoration: const InputDecoration(
+                  labelText: 'Başlık',
+                  prefixIcon: Icon(Icons.title_rounded, color: AppColors.textMuted),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _desc,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Açıklama',
+                  prefixIcon: Icon(Icons.notes_rounded, color: AppColors.textMuted),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _reward,
+                decoration: const InputDecoration(
+                  labelText: 'Karşılık / teşekkür notu (opsiyonel)',
+                  prefixIcon: Icon(Icons.card_giftcard_rounded, color: AppColors.textMuted),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Kategori',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: kCategories.map((c) {
+                  final style = categoryStyle(c);
+                  final selected = _category == c;
+                  return ChoiceChip(
+                    label: Text(c),
+                    avatar: Icon(style.icon, size: 15, color: selected ? Colors.white : style.color),
+                    selected: selected,
+                    selectedColor: AppColors.primary,
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white : AppColors.textDark,
+                    ),
+                    backgroundColor: const Color(0xFFF2F6F7),
+                    side: BorderSide(color: selected ? AppColors.primary : Colors.transparent),
+                    onSelected: (_) => setState(() => _category = c),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: kDistricts.contains(_location) ? _location : 'Diğer',
+                      decoration: const InputDecoration(
+                        labelText: 'Konum',
+                        prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.textMuted),
+                      ),
+                      items: kDistricts
+                          .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                          .toList(),
+                      onChanged: (v) => setState(() => _location = v ?? _location),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _validDays,
+                      decoration: const InputDecoration(labelText: 'Süre'),
+                      items: kValidDayOptions
+                          .map((d) => DropdownMenuItem(value: d, child: Text('$d gün')))
+                          .toList(),
+                      onChanged: (v) => setState(() => _validDays = v ?? _validDays),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _busy ? null : () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('İptal'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                      child: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : Text(isEdit ? 'Kaydet' : 'Oluştur'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

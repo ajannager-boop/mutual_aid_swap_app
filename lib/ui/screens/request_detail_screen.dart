@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+import '../../core/models/request_model.dart';
+import '../../core/theme/app_theme.dart';
+import '../widgets/category_style.dart';
+import '../widgets/decorative_pattern.dart';
+
+class RequestDetailScreen extends StatelessWidget {
+  final RequestModel request;
+
+  const RequestDetailScreen({super.key, required this.request});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = categoryStyle(request.offerCategory);
+    final daysLeft = request.expiresAt.difference(DateTime.now()).inDays;
+    final daysLabel = daysLeft < 0 ? 'Süresi doldu' : '${daysLeft + 1} gün kaldı';
+    final text = AppColors.textOf(context);
+    final muted = AppColors.mutedOf(context);
+    final surface = AppColors.surfaceOf(context);
+
+    return Scaffold(
+      backgroundColor: AppColors.isDark(context)
+          ? AppColors.darkBackground
+          : AppColors.background,
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            expandedHeight: 240,
+            pinned: true,
+            backgroundColor: style.gradient.last,
+            foregroundColor: Colors.white,
+            flexibleSpace: FlexibleSpaceBar(
+              background: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: style.gradient,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Positioned.fill(
+                      child: DecorativePattern(opacity: 0.14),
+                    ),
+                    Hero(
+                      tag: 'req-icon-${request.id}',
+                      child: Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.35),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(style.icon, size: 52, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: style.color.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          request.offerCategory,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: style.color),
+                        ),
+                      ),
+                      const Spacer(),
+                      Icon(Icons.schedule_rounded, size: 16, color: muted),
+                      const SizedBox(width: 4),
+                      Text(daysLabel, style: TextStyle(fontSize: 12, color: muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    request.title,
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: text, height: 1.25),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    request.description,
+                    style: TextStyle(fontSize: 15, height: 1.55, color: muted),
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)),
+                    child: Column(
+                      children: [
+                        _infoRow(Icons.person_rounded, 'İsteyen', request.ownerName, text, muted),
+                        Divider(height: 26, color: AppColors.borderOf(context)),
+                        _infoRow(Icons.category_rounded, 'Kategori', request.offerCategory, text, muted),
+                        if (request.locationLabel.isNotEmpty) ...[
+                          Divider(height: 26, color: AppColors.borderOf(context)),
+                          _infoRow(Icons.location_on_outlined, 'Konum', request.locationLabel, text, muted),
+                        ],
+                        if (request.rewardNote.isNotEmpty) ...[
+                          Divider(height: 26, color: AppColors.borderOf(context)),
+                          _infoRow(Icons.card_giftcard_rounded, 'Karşılık', request.rewardNote, text, muted),
+                        ],
+                        Divider(height: 26, color: AppColors.borderOf(context)),
+                        _infoRow(
+                          Icons.event_rounded,
+                          'Son tarih',
+                          '${request.expiresAt.day}/${request.expiresAt.month}/${request.expiresAt.year}',
+                          text,
+                          muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      icon: const Icon(Icons.favorite_rounded),
+                      label: const Text('İlgileniyorum'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: style.color,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String label, String value, Color text, Color muted) {
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 20, color: AppColors.primary),
+        ),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(fontSize: 13, color: muted)),
+        const Spacer(),
+        Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text)),
+      ],
+    );
+  }
+}

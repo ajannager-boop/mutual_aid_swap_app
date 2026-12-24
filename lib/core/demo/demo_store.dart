@@ -1,0 +1,431 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/application_model.dart';
+import '../models/message_model.dart';
+import '../models/notification_model.dart';
+import '../models/request_model.dart';
+import '../models/reward_model.dart';
+import '../models/user_model.dart';
+
+export '../models/notification_model.dart';
+
+/// Demo modu + yerel kalıcılık deposu. Tüm veriler SharedPreferences'ta saklanır.
+class DemoStore {
+  DemoStore._();
+  static final DemoStore instance = DemoStore._();
+
+  static const String demoUid = 'demo-user';
+  static const int _schemaVersion = 2;
+
+  SharedPreferences? _prefs;
+
+  bool onboardingSeen = false;
+  bool demoMode = false;
+  String themeMode = 'light';
+
+  String profileName = 'Demo Kullanıcı';
+  String profileEmail = 'demo@paylas.app';
+  String profileLocation = 'Kadıköy';
+  List<String> profileSkills = [];
+
+  final List<RequestModel> requests = [];
+  final List<ApplicationModel> applications = [];
+  final Map<String, List<MessageModel>> messages = {};
+  final List<AppNotification> notifications = [];
+  final List<RewardModel> ratings = [];
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+  Stream<void> get changes => _changes.stream;
+
+  void _notify() {
+    _changes.add(null);
+  }
+
+  Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+    onboardingSeen = _prefs!.getBool('onboarding_seen') ?? false;
+    demoMode = _prefs!.getBool('demo_mode') ?? false;
+    themeMode = _prefs!.getString('theme_mode') ?? 'light';
+
+    final profileRaw = _prefs!.getString('demo_profile');
+    if (profileRaw != null) {
+      try {
+        final map = jsonDecode(profileRaw) as Map<String, dynamic>;
+        profileName = (map['name'] ?? profileName).toString();
+        profileEmail = (map['email'] ?? profileEmail).toString();
+        profileLocation = (map['locationLabel'] ?? profileLocation).toString();
+        profileSkills = (map['skills'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString())
+            .toList();
+      } catch (_) {}
+    }
+
+    _loadList('demo_requests', RequestModel.fromJson, requests);
+    _loadList('demo_applications', ApplicationModel.fromJson, applications);
+    _loadList('demo_notifications',
+        (m, {id}) => AppNotification.fromJson(m), notifications);
+    _loadList('demo_ratings', RewardModel.fromJson, ratings);
+
+    final msgRaw = _prefs!.getString('demo_messages');
+    if (msgRaw != null) {
+      try {
+        final map = jsonDecode(msgRaw) as Map<String, dynamic>;
+        map.forEach((k, v) {
+          messages[k] = (v as List<dynamic>)
+              .map((e) => MessageModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        });
+      } catch (_) {}
+    }
+
+    // Eski (bozuk karakterli) demo verilerini bir kez yenile.
+    final schema = _prefs!.getInt('demo_schema') ?? 1;
+    if (schema < _schemaVersion) {
+      requests.clear();
+      messages.clear();
+      notifications.clear();
+      _seed();
+      _persistRequests();
+      _persistMessages();
+      _persistNotifications();
+      _prefs!.setInt('demo_schema', _schemaVersion);
+    } else if (requests.isEmpty) {
+      _seed();
+      _persistRequests();
+    }
+  }
+
+  void _loadList<T>(
+    String key,
+    T Function(Map<String, dynamic>, {String? id}) fromJson,
+    List<T> target,
+  ) {
+    final raw = _prefs!.getString(key);
+    if (raw == null) return;
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      target
+        ..clear()
+        ..addAll(list.map((e) => fromJson(e as Map<String, dynamic>)));
+    } catch (_) {}
+  }
+
+  void _saveString(String key, String value) {
+    _prefs?.setString(key, value);
+  }
+
+  void _persistRequests() => _saveString(
+      'demo_requests', jsonEncode(requests.map((r) => r.toJson()).toList()));
+
+  void _persistApplications() => _saveString('demo_applications',
+      jsonEncode(applications.map((a) => a.toJson()).toList()));
+
+  void _persistMessages() => _saveString(
+      'demo_messages',
+      jsonEncode(messages.map(
+          (k, v) => MapEntry(k, v.map((m) => m.toJson()).toList()))));
+
+  void _persistNotifications() => _saveString('demo_notifications',
+      jsonEncode(notifications.map((n) => n.toJson()).toList()));
+
+  void _persistRatings() => _saveString(
+      'demo_ratings', jsonEncode(ratings.map((r) => r.toJson()).toList()));
+
+  void _persistProfile() => _saveString(
+      'demo_profile',
+      jsonEncode({
+        'name': profileName,
+        'email': profileEmail,
+        'locationLabel': profileLocation,
+        'skills': profileSkills,
+      }));
+
+  // ---- Flags ----
+  void setOnboardingSeen() {
+    onboardingSeen = true;
+    _prefs?.setBool('onboarding_seen', true);
+  }
+
+  void setDemoMode(bool value) {
+    demoMode = value;
+    _prefs?.setBool('demo_mode', value);
+  }
+
+  void setThemeMode(String value) {
+    themeMode = value;
+    _prefs?.setString('theme_mode', value);
+  }
+
+  // ---- Profile ----
+  UserModel demoUser() {
+    const uid = demoUid;
+    return UserModel(
+      uid: uid,
+      name: profileName,
+      email: profileEmail,
+      skills: List<String>.from(profileSkills),
+      locationLabel: profileLocation,
+      rating: ratingFor(uid),
+      helpGiven: applications
+          .where((a) => a.applicantId == uid && a.status == 'completed')
+          .length,
+      helpReceived: applications
+          .where((a) => a.ownerId == uid && a.status == 'completed')
+          .length,
+    );
+  }
+
+  void saveProfile({
+    required String name,
+    required String email,
+    required String locationLabel,
+    required List<String> skills,
+  }) {
+    profileName = name;
+    profileEmail = email;
+    profileLocation = locationLabel;
+    profileSkills = List<String>.from(skills);
+    _persistProfile();
+    _notify();
+  }
+
+  // ---- Requests ----
+  List<RequestModel> openRequests() =>
+      requests.where((r) => r.isOpen && !r.isExpired).toList();
+
+  RequestModel addRequest({
+    required String ownerId,
+    required String ownerName,
+    required String title,
+    required String description,
+    required String offerCategory,
+    required int validDays,
+    String locationLabel = '',
+    String rewardNote = '',
+  }) {
+    final now = DateTime.now();
+    final req = RequestModel(
+      id: 'r-${now.millisecondsSinceEpoch}',
+      ownerId: ownerId,
+      ownerName: ownerName,
+      title: title,
+      description: description,
+      offerCategory: offerCategory,
+      locationLabel: locationLabel,
+      rewardNote: rewardNote,
+      createdAt: now,
+      expiresAt: now.add(Duration(days: validDays)),
+    );
+    requests.insert(0, req);
+    _persistRequests();
+    _notify();
+    return req;
+  }
+
+  void updateRequest(RequestModel request) {
+    final i = requests.indexWhere((r) => r.id == request.id);
+    if (i == -1) return;
+    requests[i] = request;
+    _persistRequests();
+    _notify();
+  }
+
+  void deleteRequest(String id) {
+    requests.removeWhere((r) => r.id == id);
+    applications.removeWhere((a) => a.requestId == id);
+    messages.remove(id);
+    _persistRequests();
+    _persistApplications();
+    _persistMessages();
+    _notify();
+  }
+
+  void setRequestStatus(String id, String status) {
+    final i = requests.indexWhere((r) => r.id == id);
+    if (i == -1) return;
+    requests[i] = requests[i].copyWith(status: status);
+    _persistRequests();
+    _notify();
+  }
+
+  void _seed() {
+    final now = DateTime.now();
+    requests.addAll([
+      RequestModel(
+        id: 'demo-1',
+        ownerId: 'u1',
+        ownerName: 'Ayşe K.',
+        title: 'Sıcak çorba ihtiyacım var',
+        description: 'Akşam yemeği için sıcak çorba yapabilecek biri arıyorum.',
+        offerCategory: 'Yemek',
+        locationLabel: 'Kadıköy',
+        rewardNote: 'Karşılığında ev yapımı kurabiye 🍪',
+        createdAt: now.subtract(const Duration(hours: 3)),
+        expiresAt: now.add(const Duration(days: 3)),
+      ),
+      RequestModel(
+        id: 'demo-2',
+        ownerId: 'u2',
+        ownerName: 'Mehmet T.',
+        title: 'Bahçe temizliği yardımı',
+        description: 'Bahçedeki yaprakları toplayıp temizlemeye ihtiyacım var.',
+        offerCategory: 'Temizlik',
+        locationLabel: 'Beşiktaş',
+        rewardNote: 'Öğle yemeği benden 🍽️',
+        createdAt: now.subtract(const Duration(hours: 8)),
+        expiresAt: now.add(const Duration(days: 2)),
+      ),
+      RequestModel(
+        id: 'demo-3',
+        ownerId: 'u3',
+        ownerName: 'Zeynep A.',
+        title: 'Kazak örme öğretimi',
+        description: 'El yapımı kazak örmeyi öğrenmek istiyorum.',
+        offerCategory: 'El İşi',
+        locationLabel: 'Ataşehir',
+        rewardNote: 'Birlikte kahve içeriz ☕',
+        createdAt: now.subtract(const Duration(days: 1)),
+        expiresAt: now.add(const Duration(days: 5)),
+      ),
+    ]);
+  }
+
+  // ---- Applications / Connections ----
+  void applyToRequest({
+    required String requestId,
+    required String ownerId,
+    required String applicantId,
+  }) {
+    if (applications.any(
+        (a) => a.requestId == requestId && a.applicantId == applicantId)) {
+      return;
+    }
+    applications.insert(
+      0,
+      ApplicationModel(
+        id: 'a-${DateTime.now().millisecondsSinceEpoch}',
+        requestId: requestId,
+        ownerId: ownerId,
+        applicantId: applicantId,
+      ),
+    );
+    // Karşı tarafın ilk selamı (demo simülasyonu)
+    messages.putIfAbsent(requestId, () => []);
+    if (messages[requestId]!.isEmpty) {
+      messages[requestId]!.add(
+        MessageModel(
+          id: 'm-${DateTime.now().microsecondsSinceEpoch}',
+          senderId: ownerId,
+          text: 'Merhaba! İsteğinizle ilgilenebilirim, detayları konuşabiliriz. 👋',
+        ),
+      );
+    }
+    _persistApplications();
+    _persistMessages();
+    _notify();
+  }
+
+  void setApplicationStatus(String id, String status) {
+    final i = applications.indexWhere((a) => a.id == id);
+    if (i == -1) return;
+    applications[i] = applications[i].copyWith(status: status);
+    _persistApplications();
+    _notify();
+  }
+
+  // ---- Messages ----
+  List<MessageModel> messagesOf(String requestId) =>
+      List<MessageModel>.from(messages[requestId] ?? const []);
+
+  MessageModel addMessage(
+    String requestId, {
+    required String senderId,
+    required String text,
+  }) {
+    final msg = MessageModel(
+      id: 'm-${DateTime.now().microsecondsSinceEpoch}',
+      senderId: senderId,
+      text: text,
+    );
+    messages.putIfAbsent(requestId, () => []).add(msg);
+    _persistMessages();
+    _notify();
+    return msg;
+  }
+
+  // ---- Notifications ----
+  void addNotification(String title, String body) {
+    notifications.insert(
+      0,
+      AppNotification(
+        id: 'n-${DateTime.now().microsecondsSinceEpoch}',
+        title: title,
+        body: body,
+      ),
+    );
+    _persistNotifications();
+    _notify();
+  }
+
+  int get unreadNotifications => notifications.where((n) => !n.read).length;
+
+  void markNotificationsRead() {
+    for (var i = 0; i < notifications.length; i++) {
+      notifications[i] = notifications[i].copyWith(read: true);
+    }
+    _persistNotifications();
+    _notify();
+  }
+
+  // ---- Ratings / Rewards ----
+  void addRating({
+    required String requestId,
+    required String fromUid,
+    required String toUid,
+    required int stars,
+    String comment = '',
+  }) {
+    ratings.add(
+      RewardModel(
+        id: 'rw-${DateTime.now().microsecondsSinceEpoch}',
+        requestId: requestId,
+        fromUid: fromUid,
+        toUid: toUid,
+        stars: stars,
+        comment: comment,
+      ),
+    );
+    _persistRatings();
+    _notify();
+  }
+
+  Future<void> clearAll() async {
+    requests.clear();
+    applications.clear();
+    messages.clear();
+    notifications.clear();
+    ratings.clear();
+    profileName = 'Demo Kullanıcı';
+    profileEmail = 'demo@paylas.app';
+    profileLocation = 'Kadıköy';
+    profileSkills = [];
+    onboardingSeen = false;
+    demoMode = false;
+    await _prefs?.clear();
+    _prefs?.setInt('demo_schema', _schemaVersion);
+    _seed();
+    _persistRequests();
+    _persistProfile();
+    _notify();
+  }
+
+  double ratingFor(String uid) {
+    final list = ratings.where((r) => r.toUid == uid).toList();
+    if (list.isEmpty) return 0;
+    final total = list.fold<int>(0, (sum, r) => sum + r.stars);
+    return total / list.length;
+  }
+}

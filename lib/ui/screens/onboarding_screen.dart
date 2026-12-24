@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import '../../core/demo/demo_store.dart';
+import '../../core/theme/app_theme.dart';
+import '../widgets/decorative_pattern.dart';
+import 'login_screen.dart';
+
+class _OnboardingItem {
+  final IconData icon;
+  final String title;
+  final String description;
+  final List<Color> gradient;
+
+  const _OnboardingItem(this.icon, this.title, this.description, this.gradient);
+}
+
+const _items = [
+  _OnboardingItem(
+    Icons.volunteer_activism_rounded,
+    'Yardım istemek çok kolay',
+    'İhtiyacını kısaca anlat, kategorisini seç ve paylaş. Mahallendeki insanlar seni görsün.',
+    [Color(0xFF26A69A), Color(0xFF00695C)],
+  ),
+  _OnboardingItem(
+    Icons.handshake_rounded,
+    'Eşleş, konuş, yardımlaş',
+    'İlgilendiğin isteklere dokun, anında bağlantı kur ve sohbete başla.',
+    [Color(0xFF42A5F5), Color(0xFF1565C0)],
+  ),
+  _OnboardingItem(
+    Icons.favorite_rounded,
+    'İyilik döngüsü başlasın',
+    'Yardım ettikçe puan kazan, topluluğun güvenilir bir parçası ol.',
+    [Color(0xFFAB47BC), Color(0xFF6A1B9A)],
+  ),
+];
+
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final _controller = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _finish() {
+    DemoStore.instance.setOnboardingSeen();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLast = _page == _items.length - 1;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: _finish, child: const Text('Atla')),
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _controller,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemCount: _items.length,
+                itemBuilder: (context, i) {
+                  final item = _items[i];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 210,
+                          height: 210,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: item.gradient,
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: item.gradient.last.withOpacity(0.35),
+                                blurRadius: 40,
+                                offset: const Offset(0, 18),
+                              ),
+                            ],
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              const Positioned.fill(
+                                child: ClipOval(
+                                  child: DecorativePattern(opacity: 0.16),
+                                ),
+                              ),
+                              Icon(item.icon, size: 92, color: Colors.white),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 40),
+                        Text(
+                          item.title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          item.description,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            height: 1.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(_items.length, (i) {
+                final active = i == _page;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: active ? 26 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.primary : AppColors.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
+              child: SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: FilledButton(
+                  onPressed: () {
+                    if (isLast) {
+                      _finish();
+                    } else {
+                      _controller.nextPage(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                  child: Text(isLast ? 'Başlayalım' : 'İleri'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

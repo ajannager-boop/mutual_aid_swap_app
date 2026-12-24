@@ -1,0 +1,71 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../models/user_model.dart';
+import 'auth_repository.dart';
+
+class AuthRepositoryImpl implements AuthRepository {
+  final _auth = FirebaseAuth.instance;
+  final _db = FirebaseFirestore.instance;
+
+  @override
+  Future<UserModel> signIn(String email, String password) async {
+    final cred = await _auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+    return _ensureUserDoc(cred.user!);
+  }
+
+  @override
+  Future<UserModel> signUp(String email, String password, String name) async {
+    final cred = await _auth.createUserWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+    await cred.user!.updateDisplayName(name);
+    final user = UserModel(
+      uid: cred.user!.uid,
+      name: name,
+      email: email.trim(),
+    );
+    try {
+      await _db.collection('users').doc(user.uid).set(user.toJson()..remove('uid'));
+    } catch (_) {}
+    return user;
+  }
+
+  @override
+  Future<void> resetPassword(String email) async {
+    await _auth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  @override
+  Future<void> logout() async {
+    await _auth.signOut();
+  }
+
+  @override
+  Future<UserModel?> getCurrentUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    return _ensureUserDoc(user);
+  }
+
+  Future<UserModel> _ensureUserDoc(User user) async {
+    try {
+      final doc = await _db.collection('users').doc(user.uid).get();
+      if (doc.exists) {
+        return UserModel.fromJson(doc.data() ?? {}, uid: user.uid);
+      }
+    } catch (_) {}
+    final model = UserModel(
+      uid: user.uid,
+      name: user.displayName ?? user.email?.split('@').first ?? 'Kullanıcı',
+      email: user.email ?? '',
+    );
+    try {
+      await _db.collection('users').doc(user.uid).set(model.toJson()..remove('uid'));
+    } catch (_) {}
+    return model;
+  }
+}
