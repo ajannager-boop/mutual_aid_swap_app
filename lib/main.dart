@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mutual_aid_swap_app/core/demo/demo_store.dart';
 import 'package:mutual_aid_swap_app/core/firebase_options.dart';
 import 'package:mutual_aid_swap_app/core/l10n/l10n.dart';
+import 'package:mutual_aid_swap_app/core/messaging/messaging_service.dart';
 import 'package:mutual_aid_swap_app/core/providers.dart';
 import 'package:mutual_aid_swap_app/core/theme/app_theme.dart';
 import 'package:mutual_aid_swap_app/core/theme/theme_provider.dart';
@@ -19,6 +20,8 @@ Future<void> main() async {
     // Firebase yapılandırılmamışsa uygulama demo modunda açılır.
   }
   await DemoStore.instance.init();
+  await MessagingService.instance.init();
+
   runApp(const ProviderScope(child: MyApp()));
 }
 

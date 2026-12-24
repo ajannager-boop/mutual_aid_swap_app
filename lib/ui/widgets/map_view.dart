@@ -7,11 +7,15 @@ import 'category_style.dart';
 class MapPreview extends StatelessWidget {
   final List<RequestModel> requests;
   final ValueChanged<RequestModel> onTapRequest;
+  final double? currentLat;
+  final double? currentLng;
 
   const MapPreview({
     super.key,
     required this.requests,
     required this.onTapRequest,
+    this.currentLat,
+    this.currentLng,
   });
 
   static const _positions = [
@@ -22,9 +26,37 @@ class MapPreview extends StatelessWidget {
     Alignment(-0.72, 0.30),
   ];
 
+  Alignment _alignFor(double lat, double lng) {
+    final withPos =
+        requests.where((r) => r.latitude != null && r.longitude != null).toList();
+    if (withPos.isEmpty) return _positions[0];
+    final lats = withPos.map((r) => r.latitude!).toList();
+    final lngs = withPos.map((r) => r.longitude!).toList();
+    if (lats.length == 1 || lngs.length == 1) return _positions[0];
+    double minLat = lats.reduce((a, b) => a < b ? a : b);
+    double maxLat = lats.reduce((a, b) => a > b ? a : b);
+    double minLng = lngs.reduce((a, b) => a < b ? a : b);
+    double maxLng = lngs.reduce((a, b) => a > b ? a : b);
+    if (maxLat == minLat || maxLng == minLng) return _positions[0];
+    double normLat = (lat - minLat) / (maxLat - minLat);
+    double normLng = (lng - minLng) / (maxLng - minLng);
+    return Alignment(1 - normLat, normLng);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
+
+    // Current position (use passed position or seeded demo location)
+    final displayLat = currentLat ??
+        (requests.isNotEmpty && requests.first.latitude != null
+            ? requests.first.latitude!
+            : 0.0);
+    final displayLng = currentLng ??
+        (requests.isNotEmpty && requests.first.longitude != null
+            ? requests.first.longitude!
+            : 0.0);
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Stack(
@@ -34,7 +66,9 @@ class MapPreview extends StatelessWidget {
           ...List.generate(requests.length, (i) {
             final req = requests[i];
             final style = categoryStyle(req.offerCategory);
-            final pos = _positions[i % _positions.length];
+            final pos = (req.latitude != null && req.longitude != null)
+                ? _alignFor(req.latitude!, req.longitude!)
+                : _positions[i % _positions.length];
             return Align(
               alignment: pos,
               child: GestureDetector(
@@ -112,7 +146,7 @@ class MapPreview extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Konumunuz',
+                    '${displayLat.toStringAsFixed(4)}, ${displayLng.toStringAsFixed(4)}',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,

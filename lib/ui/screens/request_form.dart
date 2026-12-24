@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants.dart';
 import '../../core/demo/demo_store.dart';
+import '../../core/messaging/messaging_service.dart';
 import '../../core/models/request_model.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -72,7 +73,10 @@ class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
           rewardNote: _reward.text.trim(),
           expiresAt: DateTime.now().add(Duration(days: _validDays)),
         ));
-        store.addNotification('İstek güncellendi', '"${_title.text.trim()}" güncellendi.');
+        MessagingService.instance.sendNotification(
+          title: 'İstek güncellendi',
+          body: '"${_title.text.trim()}" güncellendi.',
+        );
       } else {
         await repo.createRequest(
           ownerId: uid,
@@ -84,7 +88,10 @@ class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
           locationLabel: _location,
           rewardNote: _reward.text.trim(),
         );
-        store.addNotification('İstek yayınlandı', '"${_title.text.trim()}" paylaşıldı.');
+        MessagingService.instance.sendNotification(
+          title: 'İstek yayınlandı',
+          body: '"${_title.text.trim()}" paylaşıldı.',
+        );
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);

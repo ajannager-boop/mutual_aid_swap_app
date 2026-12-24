@@ -272,6 +272,8 @@ class DemoStore {
         rewardNote: 'Karşılığında ev yapımı kurabiye 🍪',
         createdAt: now.subtract(const Duration(hours: 3)),
         expiresAt: now.add(const Duration(days: 3)),
+        latitude: 40.9862,
+        longitude: 29.0385,
       ),
       RequestModel(
         id: 'demo-2',
@@ -284,6 +286,8 @@ class DemoStore {
         rewardNote: 'Öğle yemeği benden 🍽️',
         createdAt: now.subtract(const Duration(hours: 8)),
         expiresAt: now.add(const Duration(days: 2)),
+        latitude: 41.0664,
+        longitude: 29.0397,
       ),
       RequestModel(
         id: 'demo-3',
@@ -296,6 +300,8 @@ class DemoStore {
         rewardNote: 'Birlikte kahve içeriz ☕',
         createdAt: now.subtract(const Duration(days: 1)),
         expiresAt: now.add(const Duration(days: 5)),
+        latitude: 40.9732,
+        longitude: 29.1053,
       ),
     ]);
   }

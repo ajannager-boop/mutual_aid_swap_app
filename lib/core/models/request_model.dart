@@ -8,6 +8,8 @@ class RequestModel {
   final String status; // open | accepted | completed | expired
   final String locationLabel;
   final String rewardNote;
+  final double? latitude;
+  final double? longitude;
   final DateTime createdAt;
   final DateTime expiresAt;
 
@@ -21,6 +23,8 @@ class RequestModel {
     this.status = 'open',
     this.locationLabel = '',
     this.rewardNote = '',
+    this.latitude,
+    this.longitude,
     DateTime? createdAt,
     required this.expiresAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -39,6 +43,8 @@ class RequestModel {
     String? status,
     String? locationLabel,
     String? rewardNote,
+    double? latitude,
+    double? longitude,
     DateTime? createdAt,
     DateTime? expiresAt,
   }) {
@@ -52,6 +58,8 @@ class RequestModel {
       status: status ?? this.status,
       locationLabel: locationLabel ?? this.locationLabel,
       rewardNote: rewardNote ?? this.rewardNote,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       createdAt: createdAt ?? this.createdAt,
       expiresAt: expiresAt ?? this.expiresAt,
     );
@@ -67,6 +75,8 @@ class RequestModel {
         'status': status,
         'locationLabel': locationLabel,
         'rewardNote': rewardNote,
+        'latitude': latitude,
+        'longitude': longitude,
         'createdAt': createdAt.toIso8601String(),
         'expiresAt': expiresAt.toIso8601String(),
       };
@@ -82,9 +92,18 @@ class RequestModel {
       status: (json['status'] ?? 'open').toString(),
       locationLabel: (json['locationLabel'] ?? '').toString(),
       rewardNote: (json['rewardNote'] ?? '').toString(),
+      latitude: _parseDouble(json['latitude']),
+      longitude: _parseDouble(json['longitude']),
       createdAt: _parseDate(json['createdAt']),
       expiresAt: _parseDate(json['expiresAt']),
     );
+  }
+
+  static double? _parseDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    return double.tryParse(value.toString());
   }
 
   static DateTime _parseDate(dynamic value) {

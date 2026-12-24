@@ -37,6 +37,30 @@ class L10n {
       'confirm_delete_body':
           'Tüm yerel veriler ve demo profili silinecek. Bu işlem geri alınamaz.',
       'sort_tooltip': 'Sırala',
+      'loc_get': 'Konumumu Al',
+      'loc_error': 'Konum alınamadı',
+      'loc_granted': 'Konum izni verildi',
+      'map_title': 'Yakındaki İstekler',
+      'map_subtitle': 'Haritadan çevrendeki yardım isteklerini keşfet.',
+      'connections_title': 'Bağlantılar',
+      'connections_subtitle': 'İlgilendiğin istekler ve durumları',
+      'no_connections': 'Henüz bağlantı yok',
+      'no_connections_sub': 'Bir isteğe "İlgileniyorum" deyince burada görünür.',
+      'edit_profile': 'Profili Düzenle',
+      'my_requests': 'İsteklerim',
+      'notifications': 'Bildirimler',
+      'chat_button': 'Sohbet',
+      'user_placeholder': 'Kullanıcı',
+      'interest_stat': 'İlgi',
+      'help_stat': 'Yardım',
+      'rating_stat': 'Puan',
+      'status_pending': 'Bekliyor',
+      'status_active': 'Aktif',
+      'status_completed': 'Tamamlandı',
+      'status_rejected': 'Reddedildi',
+      'request_fallback': 'İstek',
+      'open_requests': '{0} açık istek',
+      'interest_count': '{0} ilgi',
     },
     'en': {
       'home_hello': 'Hello 👋',
@@ -69,6 +93,30 @@ class L10n {
       'confirm_delete_body':
           'All local data and the demo profile will be deleted. This cannot be undone.',
       'sort_tooltip': 'Sort by',
+      'loc_get': 'Get My Location',
+      'loc_error': 'Unable to get location',
+      'loc_granted': 'Location permission granted',
+      'map_title': 'Nearby Requests',
+      'map_subtitle': 'Discover help requests around you on the map.',
+      'connections_title': 'Connections',
+      'connections_subtitle': 'Requests you showed interest in and their status',
+      'no_connections': 'No connections yet',
+      'no_connections_sub': 'Once you say "I\'m interested" on a request, it will appear here.',
+      'edit_profile': 'Edit Profile',
+      'my_requests': 'My Requests',
+      'notifications': 'Notifications',
+      'chat_button': 'Message',
+      'user_placeholder': 'User',
+      'interest_stat': 'Interests',
+      'help_stat': 'Help',
+      'rating_stat': 'Rating',
+      'status_pending': 'Pending',
+      'status_active': 'Active',
+      'status_completed': 'Completed',
+      'status_rejected': 'Rejected',
+      'request_fallback': 'Request',
+      'open_requests': '{0} open requests',
+      'interest_count': '{0} interests',
     },
   };
 
@@ -83,7 +131,7 @@ class L10n {
     if (map == null || !map.containsKey(key)) return key;
     var s = map[key]!;
     for (var i = 0; i < args.length; i++) {
-      s = s.replaceAll('{${i}}', args[i]);
+      s = s.replaceAll('{$i}', args[i]);
     }
     return s;
   }
