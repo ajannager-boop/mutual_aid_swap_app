@@ -105,13 +105,13 @@ class _MyRequestsScreenState extends ConsumerState<MyRequestsScreen> {
   String _statusLabel(String s) {
     switch (s) {
       case 'open':
-        return 'Açık';
+        return L10n.t('status_open');
       case 'completed':
-        return 'Tamamlandı';
+        return L10n.t('status_completed');
       case 'closed':
-        return 'Kapatıldı';
+        return L10n.t('status_closed');
       case 'expired':
-        return 'Süresi doldu';
+        return L10n.t('status_expired');
       default:
         return s;
     }
@@ -140,7 +140,7 @@ class _MyRequestsScreenState extends ConsumerState<MyRequestsScreen> {
     final muted = AppColors.mutedOf(context);
     final surface = AppColors.surfaceOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('İsteklerim')),
+      appBar: AppBar(title: Text(L10n.t('my_requests'))),
       body: mine.isEmpty
           ? Center(
               child: Column(

@@ -71,7 +71,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
     MessagingService.instance.sendNotification(
       title: L10n.t('chat_new_message'),
-      '"${widget.request.title}" sohbetine mesaj gönderdin.',
+      body: L10n.t('chat_message_body', args: ['${widget.request.title}']),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -134,9 +134,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       toUid: widget.application.ownerId,
       stars: stars,
     );
-    DemoStore.instance.addNotification(
-      'Tamamlandı 🎉',
-      '"${widget.request.title}" tamamlandı ve $stars yıldız verildi.',
+    MessagingService.instance.sendNotification(
+      title: L10n.t('chat_complete_title'),
+      body: L10n.t('chat_complete_body', args: ['${widget.request.title}', '$stars']),
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

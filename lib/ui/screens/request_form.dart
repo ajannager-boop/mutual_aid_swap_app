@@ -153,7 +153,7 @@ class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
               const SizedBox(height: 14),
               TextField(
                 controller: _title,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: L10n.t('form_title_label'),
                   prefixIcon: Icon(Icons.title_rounded, color: AppColors.textMuted),
                 ),
@@ -162,7 +162,7 @@ class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
               TextField(
                 controller: _desc,
                 maxLines: 2,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: L10n.t('form_desc_label'),
                   prefixIcon: Icon(Icons.notes_rounded, color: AppColors.textMuted),
                 ),
@@ -170,7 +170,7 @@ class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
               const SizedBox(height: 10),
               TextField(
                 controller: _reward,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: L10n.t('form_reward_label'),
                   prefixIcon: Icon(Icons.card_giftcard_rounded, color: AppColors.textMuted),
                 ),
@@ -209,7 +209,7 @@ class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: kDistricts.contains(_location) ? _location : 'Diğer',
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: L10n.t('form_location_label'),
                         prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.textMuted),
                       ),
