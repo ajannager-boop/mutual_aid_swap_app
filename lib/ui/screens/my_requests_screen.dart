@@ -3,8 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/demo/demo_store.dart';
+import '../../core/l10n/l10n.dart';
 import '../../core/models/application_model.dart';
 import '../../core/models/request_model.dart';
+import '../../core/messaging/messaging_service.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../widgets/category_style.dart';
@@ -76,21 +78,27 @@ class _MyRequestsScreenState extends ConsumerState<MyRequestsScreen> {
     );
     if (ok != true) return;
     await ref.read(requestRepositoryProvider).deleteRequest(r.id);
-    DemoStore.instance.addNotification('İstek silindi', '"${r.title}" silindi.');
+    MessagingService.instance.sendNotification(
+      title: L10n.t('myreqs_delete_notif_title'),
+      body: L10n.t('myreqs_delete_notif_body', args: ['${r.title}']),
+    );
   }
 
   Future<void> _close(RequestModel r) async {
     await ref.read(requestRepositoryProvider).setStatus(r.id, 'closed');
-    DemoStore.instance.addNotification('İstek kapatıldı', '"${r.title}" kapatıldı.');
+    MessagingService.instance.sendNotification(
+      title: L10n.t('myreqs_close_notif_title'),
+      body: L10n.t('myreqs_close_notif_body', args: ['${r.title}']),
+    );
   }
 
   Future<void> _accept(ApplicationModel a, bool accept) async {
     await ref
         .read(applicationRepositoryProvider)
         .setStatus(a.id, accept ? 'active' : 'rejected');
-    DemoStore.instance.addNotification(
-      accept ? 'Bağlantı kabul edildi' : 'Bağlantı reddedildi',
-      accept ? 'İlgi kabul edildi, sohbet başlayabilir.' : 'İlgi reddedildi.',
+    MessagingService.instance.sendNotification(
+      title: accept ? L10n.t('myreqs_accept_title') : L10n.t('myreqs_reject_title'),
+      body: accept ? L10n.t('myreqs_accept_body') : L10n.t('myreqs_reject_body'),
     );
   }
 
