@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/l10n/l10n.dart';
 import '../../core/demo/demo_store.dart';
 import '../../core/models/application_model.dart';
 import '../../core/models/message_model.dart';
 import '../../core/models/request_model.dart';
+import '../../core/messaging/messaging_service.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -67,8 +69,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           senderId: _uid,
           text: text,
         );
-    DemoStore.instance.addNotification(
-      'Yeni mesaj',
+    MessagingService.instance.sendNotification(
+      title: L10n.t('chat_new_message'),
       '"${widget.request.title}" sohbetine mesaj gönderdin.',
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {

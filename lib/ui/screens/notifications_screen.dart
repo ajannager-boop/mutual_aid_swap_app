@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/demo/demo_store.dart';
+import '../../core/l10n/l10n.dart';
 import '../../core/theme/app_theme.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -44,7 +45,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final muted = AppColors.mutedOf(context);
     final surface = AppColors.surfaceOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Bildirimler')),
+      appBar: AppBar(title: Text(L10n.t('notifications'))),
       body: list.isEmpty
           ? Center(
               child: Column(
@@ -53,12 +54,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   Icon(Icons.notifications_none_rounded, size: 56, color: muted),
                   const SizedBox(height: 12),
                   Text(
-                    'Henüz bildirim yok',
+                    L10n.t('notif_empty_title'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: text),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'İstek ve bağlantı hareketlerinde burada görünür.',
+                    L10n.t('notif_empty_sub'),
                     style: TextStyle(fontSize: 13, color: muted),
                   ),
                 ],

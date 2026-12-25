@@ -138,7 +138,7 @@ class SettingsScreen extends ConsumerWidget {
             );
           }),
           const SizedBox(height: 8),
-          _tile(context, Icons.logout_rounded, 'Çıkış Yap', '', () => _logout(context, ref)),
+          _tile(context, Icons.logout_rounded, L10n.t('logout'), '', () => _logout(context, ref)),
           _tile(
             context,
             Icons.delete_forever_rounded,
