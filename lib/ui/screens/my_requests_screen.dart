@@ -71,8 +71,8 @@ class _MyRequestsScreenState extends ConsumerState<MyRequestsScreen> {
         title: const Text('İsteği sil?'),
         content: Text('"${r.title}" kalıcı olarak silinecek.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sil')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Row(children: [const Icon(Icons.close_rounded, size: 16), const SizedBox(width: 4), const Text('Vazgeç')])),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Row(children: [const Icon(Icons.delete_rounded, size: 16), const SizedBox(width: 4), const Text('Sil')])),
         ],
       ),
     );
@@ -272,7 +272,7 @@ class _MyRequestsScreenState extends ConsumerState<MyRequestsScreen> {
                           if (r.status == 'open') ...[
                             TextButton.icon(
                               onPressed: () => _close(r),
-                              icon: const Icon(Icons.lock_outline_rounded, size: 16),
+                              icon: const Icon(Icons.close_rounded, size: 16),
                               label: const Text('Kapat'),
                             ),
                             TextButton.icon(

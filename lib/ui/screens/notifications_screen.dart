@@ -32,10 +32,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   String _time(DateTime d) {
     final diff = DateTime.now().difference(d);
-    if (diff.inMinutes < 1) return 'şimdi';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} dk önce';
-    if (diff.inHours < 24) return '${diff.inHours} saat önce';
-    return '${diff.inDays} gün önce';
+    if (diff.inMinutes < 1) return L10n.t('time_now');
+    if (diff.inMinutes < 60) return L10n.t('time_min_ago', args: ['${diff.inMinutes}']);
+    if (diff.inHours < 24) return L10n.t('time_hour_ago', args: ['${diff.inHours}']);
+    return L10n.t('time_day_ago', args: ['${diff.inDays}']);
   }
 
   @override

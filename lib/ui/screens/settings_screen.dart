@@ -32,13 +32,11 @@ class SettingsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Hesabı sil?'),
-        content: const Text(
-          'Tüm yerel veriler ve demo profili silinecek. Bu işlem geri alınamaz.',
-        ),
+        title: Text(L10n.t('confirm_delete_title')),
+        content: Text(L10n.t('confirm_delete_body')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sil')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L10n.t('myreqs_cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(L10n.t('myreqs_delete'))),
         ],
       ),
     );
@@ -68,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
           child: Text(body, style: const TextStyle(height: 1.5)),
         ),
         actions: [
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(L10n.t('ok'))),
         ],
       ),
     );
@@ -79,7 +77,7 @@ class SettingsScreen extends ConsumerWidget {
     final isDark = AppColors.isDark(context);
     final text = AppColors.textOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ayarlar')),
+      appBar: AppBar(title: Text(L10n.t('settings_title'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -91,7 +89,7 @@ class SettingsScreen extends ConsumerWidget {
             child: SwitchListTile(
               secondary: const Icon(Icons.dark_mode_rounded, color: AppColors.primary),
               title: Text(
-                'Koyu Tema',
+                L10n.t('dark_theme'),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text),
               ),
               value: isDark,
@@ -115,26 +113,26 @@ class SettingsScreen extends ConsumerWidget {
               ref.read(localeProvider.notifier).state = newLocale;
             },
           ),
-          _tile(context, Icons.privacy_tip_rounded, 'Gizlilik Politikası',
-              'Verileriniz nasıl kullanılıyor?', () {
+          _tile(context, Icons.privacy_tip_rounded, L10n.t('privacy_title'),
+              L10n.t('privacy_subtitle'), () {
             _showInfo(
               context,
-              'Gizlilik Politikası',
-              'Demo modunda tüm veriler yalnızca cihazınızda (tarayıcı yerel depolaması) saklanır ve sunucuya gönderilmez.\n\nFirebase modunda veriler Google Firebase (Auth + Firestore) altyapısında saklanır. Konumunuz yalnızca semt/ilçe düzeyinde paylaşılır; kesin konumunuz kimseyle paylaşılmaz.',
+              L10n.t('privacy_title'),
+              L10n.t('privacy_body'),
             );
           }),
-          _tile(context, Icons.help_outline_rounded, 'Yardım & SSS', 'Sıkça sorulan sorular', () {
+          _tile(context, Icons.help_rounded, L10n.t('help_title'), L10n.t('help_subtitle'), () {
             _showInfo(
               context,
-              'Yardım & SSS',
-              '• Nasıl istek oluştururum? Ana sayfadaki "İstek Ekle" butonunu kullan.\n• İlgileniyorum ne yapar? İsteğe bağlantı isteği gönderir; Bağlantılar sekmesinden sohbete başlayabilirsin.\n• Yardımı nasıl tamamlarım? Sohbet ekranındaki ✓ butonuyla tamamlayıp puan verebilirsin.\n• Demo modu nedir? Sunucusuz çalışan örnek veri modudur; veriler cihazında saklanır.',
+              L10n.t('help_title'),
+              L10n.t('help_body'),
             );
           }),
-          _tile(context, Icons.info_outline_rounded, 'Uygulama Hakkında', 'Paylaş v1.0.0', () {
+          _tile(context, Icons.info_rounded, L10n.t('about_title'), L10n.t('about_subtitle'), () {
             _showInfo(
               context,
-              'Paylaş',
-              'Paylaş — Yardımlaşma Ağı\nSürüm 1.0.0\n\nKomşular arası yardımlaşma ve karşılıklı destek platformu. İyilik paylaştıkça çoğalır. 💚',
+              L10n.t('about_title'),
+              L10n.t('about_body'),
             );
           }),
           const SizedBox(height: 8),
@@ -142,8 +140,8 @@ class SettingsScreen extends ConsumerWidget {
           _tile(
             context,
             Icons.delete_forever_rounded,
-            'Hesabımı Sil',
-            'Bu işlem geri alınamaz',
+            L10n.t('delete_account'),
+            L10n.t('delete_sub'),
             () => _deleteAccount(context, ref),
             danger: true,
           ),

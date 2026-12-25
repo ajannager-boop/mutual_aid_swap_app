@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/l10n.dart';
 
 class CategoryStyle {
   final IconData icon;
@@ -41,5 +42,19 @@ CategoryStyle categoryStyle(String category) {
         Color(0xFFE0F2F1),
         [Color(0xFF4DB6AC), Color(0xFF00897B)],
       );
+  }
+}
+
+String categoryName(String category) {
+  switch (category) {
+    case 'Yemek':
+      return L10n.t('cat_yemek');
+    case 'Temizlik':
+      return L10n.t('cat_temizlik');
+    case 'El İşi':
+      return L10n.t('cat_el_isi');
+    case 'Diğer':
+    default:
+      return L10n.t('cat_diger');
   }
 }

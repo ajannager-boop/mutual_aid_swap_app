@@ -236,27 +236,29 @@ class _RequestFormDialogState extends ConsumerState<RequestFormDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: OutlinedButton.icon(
                       onPressed: _busy ? null : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded, size: 16),
+                      label: Text(L10n.t('myreqs_cancel')),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(46),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      child: Text(L10n.t('myreqs_cancel')),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
+                    child: FilledButton.icon(
                       onPressed: _busy ? null : _submit,
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                      child: _busy
+                      icon: const Icon(Icons.check_rounded, size: 16),
+                      label: _busy
                           ? const SizedBox(
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
                           : Text(L10n.t(isEdit ? 'form_save' : 'form_create')),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                     ),
                   ),
                 ],

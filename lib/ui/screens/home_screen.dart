@@ -177,17 +177,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             applicantId: _uid,
           );
       MessagingService.instance.sendNotification(
-        title: request.title,
-        body: '"${request.title}" için ilgi kaydedildi. Bağlantılar sekmesinden sohbete başlayabilirsin.',
+        title: L10n.t('interest_notif_title'),
+        body: L10n.t('interest_notif_body', args: ['${request.title}']),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('İlgi kaydedildi — Bağlantılar sekmesine eklendi.')),
+        SnackBar(content: Text(L10n.t('interest_recorded'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('İlgi kaydedilemedi, tekrar deneyin.')),
+        SnackBar(content: Text(L10n.t('interest_failed'))),
       );
     }
   }
@@ -210,7 +210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final req = _requestById(app.requestId);
     if (req == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('İstek artık mevcut değil.')),
+        SnackBar(content: Text(L10n.t('request_missing'))),
       );
       return;
     }
@@ -483,8 +483,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final text = AppColors.textOf(context);
     return Row(
       children: [
-        Text(
-          'Aktif İstekler',
+        Text(L10n.t('home_section_title'),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: text),
         ),
         const SizedBox(width: 8),
@@ -518,12 +517,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF3E0),
+              color: Color(0xFFFFF3E0),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Text(
-              'Demo Modu',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFF57C00)),
+            child: Text(
+              L10n.t('demo_badge'),
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFF57C00)),
             ),
           ),
       ],
@@ -589,7 +588,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: 6),
                   ],
                   Text(
-                    c,
+                    c == 'Tümü' ? L10n.t('all') : categoryName(c),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
