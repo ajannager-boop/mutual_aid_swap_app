@@ -1,4 +1,4 @@
-/// Basit TR/EN Ã§oklu dil altyapÄ±sÄ±.
+﻿/// Basit TR/EN Ã§oklu dil altyapÄ±sÄ±.
 /// KullanÄ±lan tÃ¼m metinler bu modÃ¼ldeki anahtarlarla deÄŸiÅŸtirilir.
 class L10n {
   L10n._();
@@ -103,7 +103,12 @@ class L10n {
       'myreqs_reject_body': 'Ä°lgi reddedildi.',
       'status_open': 'AÃ§Ä±k',
       'status_closed': 'KapatÄ±ldÄ±',
-      'status_expired': 'SÃ¼resi doldu',
+      'status_expired': 'SÃ¼resi doldu',      'ok': 'Tamam',
+      'interest_recorded': 'Ä°lgi kaydedildi â€” BaÄŸlantÄ±lar sekmesine eklendi.',
+      'interest_failed': 'Ä°lgi kaydedilemedi, tekrar deneyin.',
+      'interest_notif_title': 'Yeni ilgi',
+      'interest_notif_body': '"{0}" iÃ§in ilgi kaydedildi. BaÄŸlantÄ±lar sekmesinden sohbete baÅŸlayabilirsin.',
+      'request_missing': 'Ä°stek artÄ±k mevcut deÄŸil.'
 
       /* ---------- Profile Edit ---------- */
       'profile_title': 'Profili DÃ¼zenle',
@@ -241,7 +246,12 @@ class L10n {
       'myreqs_reject_body': 'Interest rejected.',
       'status_open': 'Open',
       'status_closed': 'Closed',
-      'status_expired': 'Expired',
+      'status_expired': 'Expired',      'ok': 'OK',
+      'interest_recorded': 'Interest recorded â€” added to Connections tab.',
+      'interest_failed': 'Could not record interest, try again.',
+      'interest_notif_title': 'New interest',
+      'interest_notif_body': 'Interest recorded for "{0}". You can start a chat from the Connections tab.',
+      'request_missing': 'Request no longer available.'
 
       /* ---------- Profile Edit ---------- */
       'profile_title': 'Edit Profile',
